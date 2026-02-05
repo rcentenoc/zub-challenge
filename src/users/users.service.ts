@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity';
@@ -9,27 +9,44 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
-  ) {}
+  ) { }
 
   async findAll(): Promise<User[]> {
-    return this.usersRepository.find();
+    try {
+      return this.usersRepository.find();
+    } catch (error) {
+      throw new BadRequestException(error.message || 'Could not retrieve users');
+    }
   }
 
   async findOne(id: number): Promise<User> {
-    const user = await this.usersRepository.findOne({ where: { id } });
-    if (!user) {
-      throw new NotFoundException(`User #${id} not found`);
+    try {
+      const user = await this.usersRepository.findOne({ where: { id } });
+      if (!user) {
+        throw new NotFoundException(`User #${id} not found`);
+      }
+      return user;
+    } catch (error) {
+      throw new BadRequestException(error.message || 'Could not retrieve the user');
     }
-    return user;
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const user = this.usersRepository.create(createUserDto);
-    return this.usersRepository.save(user);
+    try {
+      const user = this.usersRepository.create(createUserDto);
+      return this.usersRepository.save(user);
+    } catch (error) {
+      throw new BadRequestException(error.message || 'Could not create user');
+    }
   }
 
-  async remove(id: number): Promise<void> {
-    const user = await this.findOne(id);
-    await this.usersRepository.remove(user);
+  async remove(id: number): Promise<User> {
+    try {
+      const user = await this.findOne(id);
+      await this.usersRepository.remove(user);
+      return { ...user, id };
+    } catch (error) {
+      throw new BadRequestException(error.message || 'Could not delete user');
+    }
   }
 }
